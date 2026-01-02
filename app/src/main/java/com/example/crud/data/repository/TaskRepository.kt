@@ -1,12 +1,13 @@
-package com.example.crud.repository
+package com.example.crud.data.repository
 
 import com.example.crud.data.remote.TaskApi
 import com.example.crud.domain.model.Task
+import com.example.crud.domain.repository.TaskRepository
 
-class TaskRepository(
+class TaskRepositoryImpl(
     private val api: TaskApi
-) {
-    suspend fun getTasks(): List<Task> {
+) : TaskRepository {
+    override suspend fun getTasks(): List<Task> {
         val response = api.getTasks()
         if (response.isSuccessful) {
             return response.body().orEmpty()
@@ -15,7 +16,7 @@ class TaskRepository(
         }
     }
 
-    suspend fun createTask(
+    override suspend fun createTask(
         task: Task
     ): Task {
         val response = api.createTask(
@@ -25,7 +26,7 @@ class TaskRepository(
             ?: throw Exception("Failed to create task")
     }
 
-    suspend fun updateTask(
+    override suspend fun updateTask(
         task: Task
     ): Task {
         val response = api.updateTask(
@@ -36,7 +37,7 @@ class TaskRepository(
             ?: throw Exception("Failed to update task")
     }
 
-    suspend fun deleteTask(id: String) {
+    override suspend fun deleteTask(id: String) {
         val response = api.deleteTask(id)
         if (!response.isSuccessful) {
             throw Exception("Failed to delete task")
