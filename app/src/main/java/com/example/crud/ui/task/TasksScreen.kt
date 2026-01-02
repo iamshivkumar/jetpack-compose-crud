@@ -1,6 +1,5 @@
 package com.example.crud.ui.task
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,11 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -28,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +37,8 @@ import com.example.crud.domain.model.Task
 import com.example.crud.ui.task.components.DeleteConfirmDialog
 import com.example.crud.ui.task.components.TaskEditorMode
 import com.example.crud.ui.task.components.WriteTaskDialog
+import com.example.crud.ui.task.redux.TaskAction
+import com.example.crud.ui.task.redux.TaskViewModel
 import com.example.crud.ui.theme.CrudTheme
 
 
@@ -48,18 +46,21 @@ import com.example.crud.ui.theme.CrudTheme
 @Composable
 fun TasksScreen(modifier: Modifier = Modifier, viewModel: TaskViewModel) {
 
-    val uiState by viewModel.uiState.collectAsState()
+    val state by viewModel.state.collectAsState()
 
     var editorMode by remember { mutableStateOf<TaskEditorMode?>(null) }
     var deleteTask by remember { mutableStateOf<Task?>(null) }
 
+    LaunchedEffect(Unit) {
+        viewModel.dispatch(TaskAction.LoadTasks)
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
-                  editorMode = TaskEditorMode.Add
+                    editorMode = TaskEditorMode.Add
                 },
 
                 ) {
@@ -77,20 +78,24 @@ fun TasksScreen(modifier: Modifier = Modifier, viewModel: TaskViewModel) {
                 },
             )
         }
-    ) { paddingValues ->
-        when (uiState) {
-            is TaskUiState.Loading -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
+    ) { padding ->
+        when {
+            state.loading -> {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
             }
 
-            is TaskUiState.Success -> {
-                LazyColumn(modifier = Modifier.padding(paddingValues)) {
-                    items((uiState as TaskUiState.Success).tasks) { task ->
+            state.error != null -> {
+                Text(
+                    state.error!!,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+
+            else -> {
+                LazyColumn(Modifier.padding(padding)) {
+                    items(state.tasks) { task ->
                         CrudItem(
                             task = task,
                             onEdit = {
@@ -103,45 +108,30 @@ fun TasksScreen(modifier: Modifier = Modifier, viewModel: TaskViewModel) {
                     }
                 }
             }
-
-            is TaskUiState.Error -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(PaddingValues(16.dp))
-                        .padding(paddingValues),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        (uiState as TaskUiState.Error).message,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
         }
-    }
 
-    editorMode?.let {
-        WriteTaskDialog(
-            mode = it,
-            onDismiss = { editorMode = null },
-            onSave = { task ->
-                viewModel.saveTask(task)
-                editorMode = null
-            }
-        )
-    }
+        editorMode?.let {
+            WriteTaskDialog(
+                mode = it,
+                onDismiss = { editorMode = null },
+                onSave = { task ->
+                    viewModel.dispatch(TaskAction.SaveTask(task))
+                    editorMode = null
+                }
+            )
+        }
 
-    // DELETE dialog
-    deleteTask?.let {
-        DeleteConfirmDialog(
-            taskTitle = it.title,
-            onConfirm = {
-                viewModel.deleteTask(it.id)
-                deleteTask = null
-            },
-            onDismiss = { deleteTask = null }
-        )
+        // DELETE dialog
+        deleteTask?.let {
+            DeleteConfirmDialog(
+                taskTitle = it.title,
+                onConfirm = {
+                    viewModel.dispatch(TaskAction.DeleteTask(it.id))
+                    deleteTask = null
+                },
+                onDismiss = { deleteTask = null }
+            )
+        }
     }
 }
 
